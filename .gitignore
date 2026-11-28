@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets (EDGAR User-Agent, API keys)
+.env
+
+# Data and model outputs (rebuilt by scripts)
+data/raw/
+data/interim/
+*.parquet
+*.pt
+*.pth
+models/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
