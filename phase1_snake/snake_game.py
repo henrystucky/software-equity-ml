@@ -19,10 +19,8 @@ GREEN = (0, 255, 0)
 RED = (255, 0, 0)
 WHITE = (255, 255, 255)
 
-screen = pygame.display.set_mode((WINDOW_W, WINDOW_H))
-pygame.display.set_caption("Python Snake Game")
-clock = pygame.time.Clock()
-font = pygame.font.SysFont("arial", 24)
+# Directions in clockwise order: right, down, left, up
+CLOCKWISE = [(CELL_SIZE, 0), (0, CELL_SIZE), (-CELL_SIZE, 0), (0, -CELL_SIZE)]
 
 def get_random_food(snake):
     while True:
@@ -31,56 +29,90 @@ def get_random_food(snake):
         if (x, y) not in snake:
             return (x, y)
 
-def reset():
-    snake = [(100, 100), (80, 100), (60, 100)]
-    direction = (CELL_SIZE, 0)
-    food = get_random_food(snake)
-    score = 0
-    return snake, direction, food, score
+class SnakeGame:
+    def __init__(self, render=True):
+        self.render = render
+        if self.render:
+            self.screen = pygame.display.set_mode((WINDOW_W, WINDOW_H))
+            pygame.display.set_caption("Python Snake Game")
+            self.clock = pygame.time.Clock()
+            self.font = pygame.font.SysFont("arial", 24)
+        self.reset()
+
+    def reset(self):
+        self.snake = [(100, 100), (80, 100), (60, 100)]
+        self.direction = (CELL_SIZE, 0)
+        self.food = get_random_food(self.snake)
+        self.score = 0
+
+    def step(self, action):
+        """Move the snake one square. action: 0 = straight, 1 = turn right, 2 = turn left.
+        Returns (reward, done, score)."""
+        # 1. Turn: right = one step clockwise, left = one step counter-clockwise
+        idx = CLOCKWISE.index(self.direction)
+        if action == 1:
+            idx = (idx + 1) % 4
+        elif action == 2:
+            idx = (idx - 1) % 4
+        self.direction = CLOCKWISE[idx]
+
+        # 2. Work out where the head moves to
+        head_x, head_y = self.snake[0]
+        new_head = (head_x + self.direction[0], head_y + self.direction[1])
+
+        # 3. Death: hit a wall or itself
+        hit_wall = not (0 <= new_head[0] < WIDTH and 0 <= new_head[1] < HEIGHT)
+        if hit_wall or new_head in self.snake:
+            return -10, True, self.score
+
+        # 4. Move: add the new head; grow if we ate food, otherwise drop the tail
+        self.snake.insert(0, new_head)
+        reward = 0
+        if new_head == self.food:
+            self.score += 10
+            reward = 10
+            self.food = get_random_food(self.snake)
+        else:
+            self.snake.pop()
+
+        # 5. Still alive
+        return reward, False, self.score
+
+    def draw(self):
+        if not self.render:
+            return  # training mode: skip drawing for speed
+
+        self.screen.fill(BLACK)
+        for x, y in self.snake:
+            pygame.draw.rect(self.screen, GREEN, (PLAY_X + x, PLAY_Y + y, CELL_SIZE, CELL_SIZE))
+        pygame.draw.rect(self.screen, RED, (PLAY_X + self.food[0], PLAY_Y + self.food[1], CELL_SIZE, CELL_SIZE))
+        pygame.draw.rect(self.screen, WHITE, (PLAY_X - 2, PLAY_Y - 2, WIDTH + 4, HEIGHT + 4), 2)
+
+        score_text = self.font.render(f"Score: {self.score}", True, WHITE)
+        self.screen.blit(score_text, (MARGIN, (TOP_BAR - score_text.get_height()) // 2))
+
+        pygame.display.flip()
+
 
 def main():
-    snake, direction, food, score = reset()
-
+    game = SnakeGame()
     while True:
+        action = 0  # straight unless a key is pressed
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_UP and direction != (0, CELL_SIZE):
-                    direction = (0, -CELL_SIZE)
-                elif event.key == pygame.K_DOWN and direction != (0, -CELL_SIZE):
-                    direction = (0, CELL_SIZE)
-                elif event.key == pygame.K_LEFT and direction != (CELL_SIZE, 0):
-                    direction = (-CELL_SIZE, 0)
-                elif event.key == pygame.K_RIGHT and direction != (-CELL_SIZE, 0):
-                    direction = (CELL_SIZE, 0)
+                if event.key == pygame.K_RIGHT:
+                    action = 1
+                elif event.key == pygame.K_LEFT:
+                    action = 2
 
-        new_head = (snake[0][0] + direction [0], snake[0][1] + direction[1])
-
-        if (new_head[0] < 0 or new_head[0] >= WIDTH or new_head[1] < 0 or new_head[1] >= HEIGHT or new_head in snake):
-            snake, direction, food, score = reset()
-            continue
-
-        snake.insert(0, new_head)
-
-        if new_head == food:
-            score += 10
-            food = get_random_food(snake)
-        else:
-            snake.pop()
-
-        screen.fill(BLACK)
-        for x, y in snake:
-            pygame.draw.rect(screen, GREEN, (PLAY_X + x, PLAY_Y + y, CELL_SIZE, CELL_SIZE))
-        pygame.draw.rect(screen, RED, (PLAY_X + food[0], PLAY_Y + food[1], CELL_SIZE, CELL_SIZE))
-        pygame.draw.rect(screen, WHITE, (PLAY_X - 2, PLAY_Y - 2, WIDTH + 4, HEIGHT + 4), 2)
-
-        score_text = font.render(f"Score: {score}", True, WHITE)
-        screen.blit(score_text, (MARGIN, (TOP_BAR - score_text.get_height()) // 2))
-
-        pygame.display.flip()
-        clock.tick(FPS)
+        reward, done, score = game.step(action)
+        game.draw()
+        game.clock.tick(FPS)
+        if done:
+            game.reset()
 
 if __name__ == "__main__":
     main()
