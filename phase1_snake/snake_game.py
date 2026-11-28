@@ -61,8 +61,7 @@ class SnakeGame:
         new_head = (head_x + self.direction[0], head_y + self.direction[1])
 
         # 3. Death: hit a wall or itself
-        hit_wall = not (0 <= new_head[0] < WIDTH and 0 <= new_head[1] < HEIGHT)
-        if hit_wall or new_head in self.snake:
+        if self.is_collision(new_head):
             return -10, True, self.score
 
         # 4. Move: add the new head; grow if we ate food, otherwise drop the tail
@@ -77,6 +76,38 @@ class SnakeGame:
 
         # 5. Still alive
         return reward, False, self.score
+
+    def is_collision(self, point):
+        x, y = point
+        hit_wall = not (0 <= x < WIDTH and 0 <= y < HEIGHT)
+        return hit_wall or point in self.snake
+
+    def get_state(self):
+        head_x, head_y = self.snake[0]
+        idx = CLOCKWISE.index(self.direction)
+        dir_straight = CLOCKWISE[idx]
+        dir_right = CLOCKWISE[(idx + 1) % 4]
+        dir_left = CLOCKWISE[(idx - 1) % 4]
+
+        point_straight = (head_x + dir_straight[0], head_y + dir_straight[1])
+        point_right = (head_x + dir_right[0], head_y + dir_right[1])
+        point_left = (head_x + dir_left[0], head_y + dir_left[1])
+
+        state = (
+            self.is_collision(point_straight),   # danger straight
+            self.is_collision(point_right),
+            self.is_collision(point_left),
+
+            self.direction == CLOCKWISE[0],      # moving right
+            self.direction == CLOCKWISE[1],
+            self.direction == CLOCKWISE[2],
+            self.direction == CLOCKWISE[3],
+            self.food[0] < head_x,  #food is left
+            self.food[0] > head_x,
+            self.food[1] < head_y,
+            self.food[1] > head_y
+        )
+        return state
 
     def draw(self):
         if not self.render:
